@@ -6,7 +6,8 @@ A physically-based ray tracer built from scratch in C++, following along with an
 - **GPU renderer** (`GpuRenderer.cpp` + `raytrace.comp`): a real-time OpenGL compute-shader path tracer with a live FPS counter and a fly-around camera.
 
 <img width="4096" height="1713" alt="render" src="https://github.com/user-attachments/assets/b5d56001-5ed6-4139-8365-fea472135e1b" />
-*Render as of 4-12-2026*
+
+*Render as of 4-12-2026* 
 
 ## Features
 
