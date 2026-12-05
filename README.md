@@ -1,130 +1,114 @@
 # ProjectSarah
 
-A physically-based ray tracer built from scratch in C++, following along with and extending *Ray Tracing in One Weekend* by Peter Shirley. It has two renderers that share the same scene ideas:
+A physically-based CPU ray tracer built from scratch in C++, following along with and extending *Ray Tracing in One Weekend* by Peter Shirley. It produces high-quality offline renders written to a `.ppm` image.
 
-- **CPU renderer** (`renderer.cpp`): high-quality offline renders written to a `.ppm` image.
-- **GPU renderer** (`GpuRenderer.cpp` + `raytrace.comp`): a real-time OpenGL compute-shader path tracer with a live FPS counter and a fly-around camera.
+<img width="4096" height="1713" alt="render" src="https://github.com/user-attachments/assets/34d22e31-83ee-43be-b547-a8196593b0b0" />
 
-<img width="4096" height="1713" alt="render" src="https://github.com/user-attachments/assets/f08cb5a5-e84b-44da-94eb-c1042ee14c94" />
-
-*Render as of 24-08-2026*
+*Render as of 04-12-2026*
 
 ## Features
 
 - **Primitives**: spheres (including moving spheres, for motion blur) and infinite planes
 - **Materials**
-  - Lambertian diffuse reflection
+  - Lambertian diffuse reflection (solid colour or any texture)
   - Metal reflection with adjustable fuzz/roughness
-  - Dielectric (glass) refraction, using Snell's law and Schlick's approximation for reflectance
-- **Textures**: solid colour and 3D checker pattern
+  - Dielectric (glass) refraction, using Snell's law, total internal reflection and Schlick's approximation for reflectance
+- **Textures**
+  - Solid colour
+  - 3D checker pattern (nestable, so each square can itself be any texture)
+  - Image textures loaded with `stb_image`, mapped onto spheres with UV coordinates (e.g. an Earth map)
 - **Camera**
-  - Configurable field of view and image resolution
+  - Configurable field of view, image width and samples per pixel (aspect ratio is fixed at 2.39:1)
   - Positionable via look-from / look-at / view-up vectors
   - Defocus blur (depth of field) via a lens-radius model
   - Motion blur via time-sampled rays
-- **Acceleration**: a Bounding Volume Hierarchy (BVH) built over axis-aligned bounding boxes (AABB), for faster ray-scene intersection on larger scenes. The GPU renderer uses a flattened version of the same idea.
+- **Acceleration**: a Bounding Volume Hierarchy (BVH) built over axis-aligned bounding boxes (AABB). Each node splits its objects along a random axis, and moving spheres use the union of their start and end boxes.
 - **Antialiasing**: multiple samples per pixel with random sub-pixel jitter
-- **Lighting**: a basic directional light model (still in progress on the CPU side, not yet ported to the GPU)
-- **Output**
-  - CPU: renders directly to a `.ppm` image and reports total render time
-  - GPU: renders to a window in real time, shows FPS and accumulated samples in the title bar, and can save a screenshot to `render_gpu.ppm`
+- **Path tracing**: recursive ray bounces up to a maximum depth of 50, with gamma correction (gamma 2) on output
+- **Lighting**: a `Light` class for a directional light exists but is not yet used in shading. The scene is currently lit by the sky gradient only (see [Roadmap](#roadmap))
+- **Output**: renders directly to `render.ppm`, prints row progress to the console and reports the total render time
 
 ## Build
 
-This is a Windows / Visual Studio project (MSVC, C++20, x64).
-
-### CPU renderer
+This is a Windows / Visual Studio project (MSVC, C++20, x64). There are no external dependencies: `stb_image.h` is included in the repo.
 
 1. Clone the repo
 2. Open `ProjectSarah.slnx` in Visual Studio
-3. Make sure `renderer.cpp` is included in the build and `GpuRenderer.cpp` is excluded (both define `main()`)
+3. Make sure `renderer.cpp` and `stb_impl.cpp` are part of the build (`stb_impl.cpp` provides the `stb_image` implementation)
 4. Build and run. The rendered image is written to `render.ppm` in the working directory
 
-### GPU renderer
+### Image textures
 
-Requires a GPU and driver with **OpenGL 4.3** support. Libraries needed: **GLFW** and **GLAD**, installed through vcpkg:
+The demo scene loads `earth.jpg`. `rt_stb_image.h` looks for it in these places, relative to the working directory: `assets/`, the working directory itself, then `images/` and up to six levels of `../images/`. The easiest setup is to put it in an `assets/` folder next to the executable (or in the Visual Studio project directory when running from the IDE).
 
-```powershell
-git clone https://github.com/microsoft/vcpkg C:\vcpkg
-C:\vcpkg\bootstrap-vcpkg.bat
-C:\vcpkg\vcpkg integrate install
-C:\vcpkg\vcpkg install glfw3:x64-windows glad:x64-windows
+If the file can't be found, an error is printed to the console and the sphere renders in flat cyan instead of crashing.
+
+## Render settings
+
+The demo scene is configured at the bottom of `renderer.cpp`:
+
+```cpp
+c1.CameraSetImageWidth(1024);   // height follows from the 2.39:1 aspect ratio
+c1.CameraSetSamples(128);       // samples per pixel
+c1.CameraSetFov(12);
+
+c1.CameraSetLookFrom(vec3(-3, 5.8, 24));
+c1.CameraSetLookAt(vec3(0.5, 0.5, 0.0));
+c1.CameraSetVup(vec3(0, 1, 0));
+
+c1.CameraSetDefocusAngle(0.6);
+c1.CameraSetFocusDistance(20.8);
 ```
 
-1. Open the project in Visual Studio and select the **x64** configuration
-2. Set C/C++ → Language → C++ Language Standard to **ISO C++20**
-3. Exclude `renderer.cpp` from the build and include `GpuRenderer.cpp` (both define `main()`)
-4. Run with Ctrl+F5 from Visual Studio so `raytrace.comp` is found in the working directory. To run the `.exe` on its own, copy `raytrace.comp` next to it or define `SHADER_PATH` as the full path
+For the high-quality render shown above, switch to the commented-out values (4096 px wide, 512 samples per pixel). Expect it to take a long time.
 
-### GPU controls
+## The demo scene
 
-| Key | Action |
-|---|---|
-| Tab | Capture / release the mouse |
-| W A S D | Move |
-| Space / Left Ctrl | Move up / down |
-| Shift | Move faster |
-| Mouse wheel | Zoom (changes field of view) |
-| R / F | Increase / decrease focus distance |
-| 1 2 3 4 | Samples per pixel per frame: 1 / 2 / 4 / 8 |
-| F5 | Hot-reload `raytrace.comp` without restarting |
-| P | Save `render_gpu.ppm` |
-| Esc | Quit |
-
-The GPU renderer takes one sample per pixel per frame and averages frames while the camera is still. The image looks noisy while moving and converges to a clean render within a second or two of stopping.
+- Four hero spheres: brushed metal, gold metal, glass, and a Lambertian sphere with the Earth texture
+- A checker-textured ground plane
+- 5000 small randomly placed spheres generated by `ScatterRandomMaterial()`:
+  - ~50% Lambertian with random colours, which bounce vertically so they show motion blur
+  - ~35% metal
+  - ~15% glass
 
 ## Project structure
 
-### Shared / CPU renderer
-
 | File | Description |
 |---|---|
-| `renderer.cpp` | CPU entry point: builds the scene and starts the render |
-| `Camera.h` | Camera model, viewport setup, ray generation, main render loop |
-| `Hittables.h` | `Hittable` interface, `Sphere`, `Plane` |
+| `renderer.cpp` | Entry point: builds the scene, sets up the camera and starts the render |
+| `Camera.h` | Camera model, viewport setup, ray generation, main render loop and `RayColor()` |
+| `Hittables.h` | `HitRecord`, the `Hittable` interface, `Sphere` and `Plane` |
 | `HittablesList.h` | Container for all objects in a scene |
+| `Bvh.h` | BVH acceleration structure (`BvhNode`) |
+| `Aabb.h` | Axis-aligned bounding box with ray slab test |
 | `Materials.h` | `lambertian`, `metal`, `Dielectric` materials |
-| `Textures.h` | `SolidColor` and `CheckerTexture` |
-| `Bvh.h` | BVH acceleration structure |
-| `Aabb.h` | Axis-aligned bounding box |
-| `Lightings.h` | Directional light |
-| `Ray.h` | Ray class |
+| `Textures.h` | `SolidColor`, `CheckerTexture` and `ImageTexture` |
+| `rt_stb_image.h` | `Image` wrapper around `stb_image` (loading, file search, float to byte conversion) |
+| `stb_image.h` | Third-party single-header image loader |
+| `stb_impl.cpp` | Compiles the `stb_image` implementation (`STB_IMAGE_IMPLEMENTATION`) |
+| `Lightings.h` | Directional light (not yet used in shading) |
+| `Ray.h` | Ray class with origin, direction and time |
 | `Vectors.h` | `vec3` / `vec4` math |
 | `Algebra.h` | Supporting math (2x2 matrix determinant) |
 | `Color.h` | Pixel colour output and gamma correction |
 | `Utilities.h` | Random number helpers, constants and the `Interval` class |
 
-### GPU renderer
+## How a render works
 
-| File | Description |
-|---|---|
-| `GpuRenderer.cpp` | GPU entry point: window, input, camera uniforms, render loop, FPS, scene upload, demo scene |
-| `raytrace.comp` | GLSL compute shader: BVH traversal, intersection, materials, path tracing loop |
-| `GpuScene.h` | Plain-data scene description (materials, spheres, plane) and the flattened BVH builder |
-| `CMakeLists.txt` | Optional CMake build for the GPU renderer (not needed for the Visual Studio project) |
+1. `renderer.cpp` builds a `HittablesList` of spheres and a plane, each with a material.
+2. The list is wrapped in a `BvhNode`, which recursively splits the objects into a tree of bounding boxes.
+3. `Camera::Render()` loops over every pixel and fires `SamplePerpixel` jittered rays, each with a random time in [0, 1] for motion blur and a random origin on the lens disk for depth of field.
+4. `RayColor()` finds the closest hit through the BVH, asks the material to `scatter()`, and recurses with the scattered ray, multiplying by the material's attenuation. Rays that miss return a white-to-blue sky gradient.
+5. Samples are averaged, gamma corrected and written to `render.ppm`.
 
-## How the GPU renderer maps to the CPU one
+## Roadmap
 
-| CPU | GPU |
-|---|---|
-| `Hittable` / `Sphere` / `Plane` classes | Flat arrays of plain structs in shader storage buffers |
-| `BvhNode` with `shared_ptr` children | Flattened BVH array, traversed with an explicit stack |
-| Recursive `RayColor()` | A loop in `trace()` that carries a `throughput` colour |
-| `lambertian` / `metal` / `Dielectric` classes | A material `type` field and a branch in the shader |
-| `std::mt19937` | PCG hash random number generator in the shader |
-| Writing a `.ppm` | Accumulation texture blitted to the window |
-
-## Adding a new feature to the GPU renderer
-
-Every feature needs the same four steps, because the GPU cannot use C++ classes directly:
-
-1. **Describe it as plain data** in `GpuScene.h` (a struct of floats/ints plus an `Add...` or `Set...` function).
-2. **Upload it** in `GpuRenderer.cpp`, either as uniforms (a few values) or as a shader storage buffer (arrays).
-3. **Declare it in `raytrace.comp`** with a matching `uniform` or buffer struct.
-4. **Use it** in the shader (`hitScene()` for geometry, `trace()` for shading and lighting).
-
-Layout rule for buffer structs: use `float[4]` / `int[4]` blocks so the C++ struct and the GLSL `std430` struct have identical size, and keep the `static_assert(sizeof(...))` checks. Shader-only changes can be tested instantly with F5.
+- Wire the directional `Light` into shading (it is currently passed through `RayColor()` but not used)
+- UV coordinates and front-face handling for planes, so image textures can be used on the ground
+- Support texture-based albedo on metal
+- Multithreaded rendering
+- More primitives (quads, boxes, triangles) and emissive materials
 
 ## Reference
 
-Built while following *[Ray Tracing in One Weekend](https://raytracing.github.io/)* by Peter Shirley, with extra features layered on top: planes, directional lighting, BVH, textures, motion blur, and a real-time GPU path tracer.
+Built while following *[Ray Tracing in One Weekend](https://raytracing.github.io/)* by Peter Shirley, with extra features layered on top: planes, directional lighting, BVH, textures, image mapping and motion blur.
