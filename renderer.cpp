@@ -55,6 +55,9 @@ int main()
 	auto MaterialS4 = std::make_shared<Dielectric>(1.5f);
 	auto checker = std::make_shared<CheckerTexture>(0.5, Color(0.1, 0.1, 0.1), Color(0.9, 0.9, 0.9));
 
+	auto EarthTexture = std::make_shared<ImageTexture>("earth.jpg");
+	auto EarthSurface = std::make_shared<lambertian>(EarthTexture);
+
 	auto MaterialGround = std::make_shared<lambertian>(checker);
 	//Objects--->
 	Sphere s1(vec3(-1.5, 0.0, 2.0), 1.0,MaterialS1);
@@ -66,7 +69,7 @@ int main()
 	Sphere s3(vec3(-2.0, -0.5, 4.0), 0.5, MaterialS3);
 	scene.Add(std::make_shared<Sphere>(s3));
 
-	Sphere s4(vec3(0.5, 0.5, 0.0), 1.5, MaterialS2);
+	Sphere s4(vec3(0.5, 0.5, 0.0), 1.5, EarthSurface);
 	scene.Add(std::make_shared<Sphere>(s4));
 
 	Plane p1(vec3(0.0, -1.0, -2.0), vec3(0.0, 1.0, 0.0), MaterialGround);
@@ -81,9 +84,14 @@ int main()
 	//Camera--->
 	Camera c1;
 
-	c1.CameraSetImageWidth(4096);
-	c1.CameraSetSamples(256);
+	//c1.CameraSetImageWidth(4096);
+	//c1.CameraSetSamples(512);
+	//c1.CameraSetFov(12);
+
+	c1.CameraSetImageWidth(1024);
+	c1.CameraSetSamples(128);
 	c1.CameraSetFov(12);
+
 
 	c1.CameraSetLookFrom(vec3(-3, 5.8, 24));
 	c1.CameraSetLookAt(vec3(0.5,0.5,0.0));

@@ -28,8 +28,8 @@
 #define SHADER_PATH "raytrace.comp"
 #endif
 
-static const int WIDTH  = 1280;
-static const int HEIGHT = 536;          // 1280 / 2.39, same cinematic ratio as your CPU camera
+static const int WIDTH  = 1920;
+static const int HEIGHT = 1080;          // 1280 / 2.39, same cinematic ratio as your CPU camera
 
 // --------------------------------------------------------------------------- camera
 struct CameraState

@@ -2,6 +2,7 @@
 
 #include "Color.h"
 #include "Vectors.h"
+#include "rt_stb_image.h"
 
 class texture
 {
@@ -60,4 +61,34 @@ public:
 private:
 	double t_inv_scale = 1;
 	std::shared_ptr<texture> even, odd;
+};
+
+class ImageTexture : public texture
+{
+public:
+	ImageTexture(const char* filename)
+		:image(filename)
+	{
+	}
+
+
+	Color value(double u, double v, const vec3& p) const override
+	{
+		if (image.height() <= 0) return {0,1,1};
+
+		u = Interval(0, 1).clamp(u);
+		v = 1.0 - Interval(0, 1).clamp(v);
+
+		auto i = int(u * image.width());
+		auto j = int(v * image.height());
+
+		auto pixel = image.PixelData(i, j);
+
+		double colorScale = 1.0 / 255.0;
+
+		return Color(colorScale * pixel[0], colorScale * pixel[1], colorScale * pixel[2]);
+	}
+
+private:
+	Image image;
 };

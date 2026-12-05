@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include "Vectors.h"
 #include "Ray.h"
 #include "Utilities.h"
@@ -85,10 +86,22 @@ public:
 		rec.point = r.GetOrigin() + r.GetDirection() * rec.t;
 		rec.normal = (rec.point - CurrentCentre) / radius;
 		rec.color = (vec3(1.0, 0.3, 0.0));
-		rec.SetFaceNormal(r, rec.normal);
+		rec.SetFaceNormal(r, rec.normal);;
+
+		GetSphereUv(rec.normal, rec.u, rec.v);
 		rec.mat = mat;
 		return true;
 
+	}
+
+	static void GetSphereUv(const vec3& p, double& u, double& v)
+	{
+		double pi = std::numbers::pi;
+		auto theta = std::acos(-p.y);
+		auto phi = std::atan2(-p.z, p.x ) + pi;
+
+		u = phi / (2 * pi);
+		v = theta / pi;
 	}
 
 	AABB BoundingBox() const override
@@ -112,6 +125,15 @@ private:
 	AABB bbox;
 	std::shared_ptr<materials> mat;
 };
+
+
+
+
+
+
+
+
+
 
 class Plane : public Hittable
 {

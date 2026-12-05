@@ -152,7 +152,7 @@ public:
 
         for (int i = 0; i < ImageHeight; i++)
         {
-                std::clog << "Rendering row " << i << "\n";
+                std::cout << "Rendering row " << i << "\n";
                 for (int j = 0; j < ImageWidth; j++)
                 {
                         Color PixelColor(0.0f, 0.0f, 0.0f);
